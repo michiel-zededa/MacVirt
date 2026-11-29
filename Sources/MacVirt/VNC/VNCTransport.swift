@@ -98,6 +98,7 @@ final class VNCTransport: @unchecked Sendable {
     }
 
     static func ssh(user: String?, host: String, sshPort: Int?, targetHost: String, targetPort: Int) throws -> VNCTransport {
+        SSHEnvironment.prepare()
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
         var args = ["-o", "ServerAliveInterval=30", "-W", "\(targetHost):\(targetPort)"]

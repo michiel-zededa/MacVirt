@@ -136,6 +136,7 @@ final class ConnectionModel: Identifiable {
         queue.async {
             do {
                 if local { try BundledRuntime.ensureDaemon() }
+                if URLComponents(string: uri)?.scheme?.hasSuffix("+ssh") == true { SSHEnvironment.prepare() }
                 let conn = try Connection(uri: uri)
                 if local { BundledRuntime.ensureDefaultPool(conn) }
                 let host = conn.hostname
