@@ -14,7 +14,7 @@ so there is nothing to install with Homebrew.
 
 - **Local VMs** on Apple Silicon through the bundled QEMU, accelerated by Apple's
   Hypervisor framework (ARM64 guests run natively; x86_64 guests are emulated).
-- **Remote KVM hosts** over SSH (`qemu+ssh://user@host/system`), like virt-manager.
+- **Remote KVM hosts** over SSH (`qemu+ssh://user@host/system`), like virt-manager. Optionally just enter a host alias and connect like `ssh myhost`: `~/.ssh/config` and the SSH agent of your login shell (1Password, Bitwarden, Secretive …) are used.
   Passwords and host-key prompts appear as native dialogs.
 - **Manager window**: connections and VMs with live state and CPU graphs; run, pause,
   resume, reboot, shut down, force reset, force off, save; clone, migrate, delete.

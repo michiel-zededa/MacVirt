@@ -42,8 +42,8 @@ final class AppModel {
 
     func connection(_ id: UUID) -> ConnectionModel? { connections.first { $0.id == id } }
 
-    func add(name: String, uri: String) {
-        let model = ConnectionModel(saved: SavedConnection(name: name, uri: uri))
+    func add(name: String, uri: String, shareSSHSession: Bool = true) {
+        let model = ConnectionModel(saved: SavedConnection(name: name, uri: uri, shareSSHSession: shareSSHSession))
         connections.append(model)
         persist()
         selection = .connection(model.id)
