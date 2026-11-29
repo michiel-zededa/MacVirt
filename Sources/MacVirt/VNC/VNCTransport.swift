@@ -97,11 +97,13 @@ final class VNCTransport: @unchecked Sendable {
         throw LibvirtError(message: "Cannot connect to VNC at \(host):\(port)")
     }
 
-    static func ssh(user: String?, host: String, sshPort: Int?, targetHost: String, targetPort: Int) throws -> VNCTransport {
+    static func ssh(user: String?, host: String, sshPort: Int?, targetHost: String, targetPort: Int,
+                    shareSession: Bool) throws -> VNCTransport {
         SSHEnvironment.prepare()
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
         var args = ["-o", "ServerAliveInterval=30", "-W", "\(targetHost):\(targetPort)"]
+        if shareSession { args += SSHEnvironment.multiplexOptions }
         if let sshPort { args += ["-p", String(sshPort)] }
         args.append(user.map { "\($0)@\(host)" } ?? host)
         p.arguments = args
@@ -120,7 +122,7 @@ final class VNCTransport: @unchecked Sendable {
     }
 
     /// Picks the right transport for a libvirt URI and a VNC listener on that host.
-    static func make(libvirtURI: String, graphics: DomainDetails.Graphics) throws -> VNCTransport {
+    static func make(libvirtURI: String, graphics: DomainDetails.Graphics, shareSSHSession: Bool) throws -> VNCTransport {
         guard graphics.port > 0 else { throw LibvirtError(message: "The VM has no active VNC display") }
         let comps = URLComponents(string: libvirtURI)
         let scheme = comps?.scheme ?? "qemu"
@@ -133,7 +135,7 @@ final class VNCTransport: @unchecked Sendable {
         }
         if scheme.hasSuffix("+ssh") {
             return try ssh(user: comps?.user, host: host, sshPort: comps?.port,
-                           targetHost: listen, targetPort: graphics.port)
+                           targetHost: listen, targetPort: graphics.port, shareSession: shareSSHSession)
         }
         // qemu+tcp / qemu+tls: VNC must listen on a reachable address.
         return try tcp(host: listen == "127.0.0.1" ? host : listen, port: graphics.port)

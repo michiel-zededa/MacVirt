@@ -15,7 +15,7 @@ final class ConsoleSession: RFBClientDelegate {
     func connect(connection: ConnectionModel, domainUUID: String) {
         stop()
         phase = .connecting
-        let uri = connection.uri
+        let uri = connection.uri, share = connection.shareSSHSession
         Task {
             do {
                 let details = try await connection.liveDetails(uuid: domainUUID)
@@ -24,7 +24,7 @@ final class ConsoleSession: RFBClientDelegate {
                         ? "This VM has no graphical display."
                         : "MacVirt supports VNC displays; this VM only has \(details.graphics.map { Pretty.graphics($0.type) }.joined(separator: ", ")). Add a VNC display in the Details tab, or use a serial console.")
                 }
-                let transport = try await Task.detached { try VNCTransport.make(libvirtURI: uri, graphics: vnc) }.value
+                let transport = try await Task.detached { try VNCTransport.make(libvirtURI: uri, graphics: vnc, shareSSHSession: share) }.value
                 let client = RFBClient(transport: transport)
                 client.delegate = self
                 self.client = client

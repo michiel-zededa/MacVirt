@@ -49,6 +49,33 @@ enum SSHEnvironment {
         return value.isEmpty ? nil : (value as NSString).expandingTildeInPath
     }
 
+    // MARK: Connection sharing
+
+    /// Options shared with Resources/ssh-mux.sh: one authenticated ssh session
+    /// per host, kept for 10 minutes after its last user.
+    static var multiplexOptions: [String] {
+        let dir = BundledRuntime.baseDir.appendingPathComponent("ssh")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
+        return ["-o", "ControlMaster=auto", "-o", "ControlPath=\(dir.path)/%C", "-o", "ControlPersist=600"]
+    }
+
+    /// The URI to open for a saved qemu+ssh:// URI: with sharing, libvirt runs
+    /// ssh through the bundled wrapper so its session becomes the master.
+    static func libvirtURI(_ uri: String, shareSession: Bool) -> String {
+        guard shareSession, isSSH(uri), !uri.contains("command="),
+              let wrapper = Bundle.main.url(forResource: "ssh-mux", withExtension: "sh") else { return uri }
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+;")
+        let value = wrapper.path.addingPercentEncoding(withAllowedCharacters: allowed) ?? wrapper.path
+        return uri + (uri.contains("?") ? "&" : "?") + "command=" + value
+    }
+
+    static func isSSH(_ uri: String) -> Bool {
+        guard let scheme = uri.split(separator: ":", maxSplits: 1).first else { return false }
+        return scheme.hasSuffix("+ssh")
+    }
+
     // MARK: ~/.ssh/config
 
     /// Concrete host aliases from ~/.ssh/config and its Include files

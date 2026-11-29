@@ -22,6 +22,7 @@ struct AddConnectionSheet: View {
     /// supplies user, port, keys, proxies …, and the SSH agent does the auth.
     @StateVar private var useSSHConfig = false
     @StateVar private var configHosts: [String] = []
+    @StateVar private var shareSSHSession = true
     @StateVar private var customURI = "qemu+tcp://host/system"
 
     private var uri: String {
@@ -58,7 +59,7 @@ struct AddConnectionSheet: View {
                         TextField("SSH host", text: $host, prompt: Text("myhost"))
                             .textInputSuggestions {
                                 ForEach(configHosts.filter { host.isEmpty || $0.localizedCaseInsensitiveContains(host) }, id: \.self) {
-                                    Text($0).textInputCompletion($0)
+                                    Text($0).lineLimit(1).truncationMode(.middle).textInputCompletion($0)
                                 }
                             }
                     } else {
@@ -70,6 +71,8 @@ struct AddConnectionSheet: View {
                         Text("System (qemu:///system)").tag(true)
                         Text("Session (qemu:///session)").tag(false)
                     }
+                    Toggle("Keep SSH session open", isOn: $shareSSHSession)
+                        .help("Consoles reuse the connection's SSH session, so the SSH agent is only asked when connecting.")
                     Text(useSSHConfig
                          ? "Connects exactly like `ssh <host>` in Terminal: user, port, keys and proxies come from ~/.ssh/config, and your SSH agent (the one your login shell uses) does the authentication."
                          : "Uses /usr/bin/ssh. Key-based login is recommended; passwords and host keys are asked for in a dialog.")
@@ -89,7 +92,7 @@ struct AddConnectionSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Connect") {
-                    app.add(name: name.isEmpty ? defaultName : name, uri: uri)
+                    app.add(name: name.isEmpty ? defaultName : name, uri: uri, shareSSHSession: shareSSHSession)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

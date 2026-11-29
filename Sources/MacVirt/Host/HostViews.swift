@@ -69,6 +69,13 @@ struct HostOverview: View {
                 LabeledContent("Libvirt URI") { Text(connection.uri).textSelection(.enabled) }
                 Toggle("Autoconnect", isOn: $connection.autoconnect)
                     .onChange(of: connection.autoconnect) { app.persist() }
+                if connection.isSSH {
+                    Toggle(isOn: $connection.shareSSHSession) {
+                        Text("Keep SSH session open")
+                        Text("Consoles reuse the connection's SSH session, so the SSH agent is only asked when connecting. Takes effect on the next connect.")
+                    }
+                    .onChange(of: connection.shareSSHSession) { app.persist() }
+                }
                 LabeledContent("Status") {
                     switch connection.status {
                     case .connected: Text("Active")

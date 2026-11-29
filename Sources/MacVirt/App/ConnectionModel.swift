@@ -8,6 +8,22 @@ struct SavedConnection: Codable, Hashable, Identifiable {
     var name: String
     var uri: String
     var autoconnect = true
+    /// qemu+ssh:// only: VNC tunnels reuse the connection's ssh session, so the
+    /// SSH agent is only asked when connecting.
+    var shareSSHSession = true
+}
+
+extension SavedConnection {
+    private enum CodingKeys: String, CodingKey { case id, name, uri, autoconnect, shareSSHSession }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        uri = try c.decode(String.self, forKey: .uri)
+        autoconnect = try c.decodeIfPresent(Bool.self, forKey: .autoconnect) ?? true
+        shareSSHSession = try c.decodeIfPresent(Bool.self, forKey: .shareSSHSession) ?? true
+    }
 }
 
 struct DomainSummary: Identifiable, Hashable, Sendable {
@@ -90,6 +106,7 @@ final class ConnectionModel: Identifiable {
     var name: String
     let uri: String
     var autoconnect: Bool
+    var shareSSHSession: Bool
     private(set) var status: Status = .disconnected
     private(set) var domains: [DomainSummary] = []
     private(set) var history: [String: [StatsPoint]] = [:]
@@ -102,6 +119,7 @@ final class ConnectionModel: Identifiable {
     var lastError: String?
 
     var isLocal: Bool { uri == BundledRuntime.localURI }
+    var isSSH: Bool { SSHEnvironment.isSSH(uri) }
     var hostDescription: String { "\(hostname) · \(hypervisor)" }
 
     static let historyLength = 90
@@ -117,10 +135,11 @@ final class ConnectionModel: Identifiable {
         name = saved.name
         uri = saved.uri
         autoconnect = saved.autoconnect
+        shareSSHSession = saved.shareSSHSession
         queue = DispatchQueue(label: "libvirt.\(saved.id)")
     }
 
-    var saved: SavedConnection { SavedConnection(id: id, name: name, uri: uri, autoconnect: autoconnect) }
+    var saved: SavedConnection { SavedConnection(id: id, name: name, uri: uri, autoconnect: autoconnect, shareSSHSession: shareSSHSession) }
 
     var displayHost: String {
         if isLocal { return "This Mac" }
@@ -132,11 +151,11 @@ final class ConnectionModel: Identifiable {
     func connect() {
         guard status != .connecting, status != .connected else { return }
         status = .connecting
-        let uri = self.uri, local = isLocal
+        let uri = SSHEnvironment.libvirtURI(self.uri, shareSession: shareSSHSession), local = isLocal
         queue.async {
             do {
                 if local { try BundledRuntime.ensureDaemon() }
-                if URLComponents(string: uri)?.scheme?.hasSuffix("+ssh") == true { SSHEnvironment.prepare() }
+                if SSHEnvironment.isSSH(uri) { SSHEnvironment.prepare() }
                 let conn = try Connection(uri: uri)
                 if local { BundledRuntime.ensureDefaultPool(conn) }
                 let host = conn.hostname
